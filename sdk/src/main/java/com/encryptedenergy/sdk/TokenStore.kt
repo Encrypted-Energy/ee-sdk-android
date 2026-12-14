@@ -56,6 +56,22 @@ internal class TokenStore(context: Context) {
         prefs.edit().putString(KEY_GATEWAY_NAME, name).apply()
     }
 
+    /**
+     * Stable per-install id for enrollment idempotency. Generated once and
+     * reused for the life of the install, so a retry after a lost /enroll
+     * response returns the SAME gateway instead of minting a duplicate.
+     * Not a secret (a random UUID, no PII), so it rides plaintext prefs; it
+     * must persist even when no token is stored yet, which is exactly the
+     * retry case. Survives [clear] on purpose: re-enrolling the same install
+     * should converge on its existing gateway, not fork a new one.
+     */
+    fun installId(): String {
+        prefs.getString(KEY_INSTALL_ID, null)?.let { return it }
+        val fresh = java.util.UUID.randomUUID().toString()
+        prefs.edit().putString(KEY_INSTALL_ID, fresh).apply()
+        return fresh
+    }
+
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
@@ -80,6 +96,7 @@ internal class TokenStore(context: Context) {
         const val PREFS_FILE = "com.encryptedenergy.sdk.store"
         const val KEY_IV = "token_iv"
         const val KEY_CIPHERTEXT = "token_ct"
+        const val KEY_INSTALL_ID = "install_id"
         const val KEY_GATEWAY_NAME = "gateway_name"
     }
 }

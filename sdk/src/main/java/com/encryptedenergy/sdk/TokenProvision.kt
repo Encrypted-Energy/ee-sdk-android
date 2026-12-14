@@ -77,4 +77,25 @@ internal object TokenProvision {
         is EEClient.MintResult.Rejected -> MintOutcome.Rejected(r.reason)
         EEClient.MintResult.Transient -> MintOutcome.Retry
     }
+
+    /**
+     * Enrollment ([EEConfig.Enrollment]): one enroll call against the
+     * partner's org key; persist key + name only on success. Same
+     * verify-free, persist-on-yes contract as [selfMint] — the server that
+     * accepted the enroll vouches for the token it returned. [enroll] is
+     * `EEClient.enroll(key, name, installId)` in production; the caller
+     * supplies the stable installId so a lost-response retry converges on
+     * the same gateway server-side.
+     */
+    fun enroll(
+        enroll: () -> EEClient.MintResult,
+        persist: (token: String, gatewayName: String) -> Unit,
+    ): MintOutcome = when (val r = enroll()) {
+        is EEClient.MintResult.Minted -> {
+            persist(r.apiKey, r.gatewayName)
+            MintOutcome.Provisioned(r.gatewayName)
+        }
+        is EEClient.MintResult.Rejected -> MintOutcome.Rejected(r.reason)
+        EEClient.MintResult.Transient -> MintOutcome.Retry
+    }
 }

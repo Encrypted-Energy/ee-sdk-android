@@ -305,6 +305,7 @@ internal class Engine(
     private fun needsProvisioning(): Boolean = when (config) {
         is EEConfig.GatewayToken -> tokenStore.load() != config.token
         is EEConfig.SelfMint -> tokenStore.load() == null
+        is EEConfig.Enrollment -> tokenStore.load() == null
     }
 
     private fun provisionAttempt(): ProvisionRunner.Outcome = when (config) {
@@ -332,6 +333,29 @@ internal class Engine(
             is TokenProvision.MintOutcome.Provisioned -> ProvisionRunner.Outcome.PROVISIONED
             is TokenProvision.MintOutcome.Rejected -> {
                 Log.w(LOG_TAG, "self-mint rejected: ${outcome.reason}")
+                ProvisionRunner.Outcome.REJECTED
+            }
+            is TokenProvision.MintOutcome.Retry -> ProvisionRunner.Outcome.RETRY
+        }
+        is EEConfig.Enrollment -> when (
+            val outcome = TokenProvision.enroll(
+                enroll = {
+                    EEClient.enroll(
+                        config.enrollmentKey,
+                        config.deviceName ?: Build.MODEL,
+                        tokenStore.installId(),
+                        config.baseUrl,
+                    )
+                },
+                persist = { token, name ->
+                    tokenStore.save(token)
+                    tokenStore.saveGatewayName(name)
+                },
+            )
+        ) {
+            is TokenProvision.MintOutcome.Provisioned -> ProvisionRunner.Outcome.PROVISIONED
+            is TokenProvision.MintOutcome.Rejected -> {
+                Log.w(LOG_TAG, "enroll rejected: ${outcome.reason}")
                 ProvisionRunner.Outcome.REJECTED
             }
             is TokenProvision.MintOutcome.Retry -> ProvisionRunner.Outcome.RETRY

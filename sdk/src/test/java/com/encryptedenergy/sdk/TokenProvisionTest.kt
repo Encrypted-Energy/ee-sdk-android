@@ -121,4 +121,41 @@ class TokenProvisionTest {
         assertEquals(TokenProvision.MintOutcome.Retry, out)
         assertEquals(false, persisted)
     }
+
+    // --- enroll ---
+
+    @Test
+    fun enrolledKeyAndNamePersist() {
+        var token: String? = null
+        var name: String? = null
+        val out = TokenProvision.enroll(
+            enroll = { EEClient.MintResult.Minted("ee_live_enrolled", "brave-harbor-9") },
+            persist = { t, n -> token = t; name = n },
+        )
+        assertEquals(TokenProvision.MintOutcome.Provisioned("brave-harbor-9"), out)
+        assertEquals("ee_live_enrolled", token)
+        assertEquals("brave-harbor-9", name)
+    }
+
+    @Test
+    fun rejectedEnrollNeverPersists() {
+        var persisted = false
+        val out = TokenProvision.enroll(
+            enroll = { EEClient.MintResult.Rejected("invalid_enrollment_key") },
+            persist = { _, _ -> persisted = true },
+        )
+        assertEquals(TokenProvision.MintOutcome.Rejected("invalid_enrollment_key"), out)
+        assertEquals(false, persisted)
+    }
+
+    @Test
+    fun transientEnrollNeverPersists() {
+        var persisted = false
+        val out = TokenProvision.enroll(
+            enroll = { EEClient.MintResult.Transient },
+            persist = { _, _ -> persisted = true },
+        )
+        assertEquals(TokenProvision.MintOutcome.Retry, out)
+        assertEquals(false, persisted)
+    }
 }

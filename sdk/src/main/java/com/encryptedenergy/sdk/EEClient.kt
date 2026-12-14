@@ -167,6 +167,31 @@ internal class EEClient(
             return mapMint(http.code, http.body, fallbackName = deviceName)
         }
 
+        /**
+         * POST /api/v1/enroll (ee-web) — enrollment mode. Exchanges a
+         * non-secret org enrollment key for a gateway + token under the
+         * key's org. [installId] makes the call idempotent: a retry with the
+         * same id returns the same gateway, so a lost response never doubles
+         * the fleet. The response shape matches /devices, so [mapMint] maps
+         * it; a 422 (unknown/revoked key) is Rejected, not retried.
+         */
+        fun enroll(
+            enrollmentKey: String,
+            deviceName: String,
+            installId: String,
+            baseUrl: String = EEConfig.DEFAULT_BASE_URL,
+        ): MintResult {
+            val body = Json.obj(listOf(
+                "enrollment_key" to enrollmentKey,
+                "platform" to "android",
+                "device_name" to deviceName,
+                "install_id" to installId,
+            ))
+            val http = send("POST", "$baseUrl/api/v1/enroll", null, body, "enroll")
+                ?: return MintResult.Transient
+            return mapMint(http.code, http.body, fallbackName = deviceName)
+        }
+
         // --- Pure response mappers: status + body -> outcome. Kept free of
         // any HTTP so the parse/branch logic is unit-tested on the JVM
         // (org.json is stubbed; these ride Json.parse instead). ---
